@@ -161,6 +161,17 @@ curl.exe -X POST http://127.0.0.1:8001/fail `
   -d '{"enabled":true}'
 ```
 
+### Run the gateway API skeleton
+
+In a separate terminal, set a local development key and start the gateway on port 8000:
+
+```powershell
+$env:API_KEY = "dev-key"
+.\.venv\Scripts\python.exe -m uvicorn gateway.main:app --host 127.0.0.1 --port 8000
+```
+
+`GET /health` and `GET /v1/models` are available. The chat route validates the request and checks the bearer key; it returns `501` until the streaming proxy and worker pool are connected in the next Week 1 steps.
+
 ## Experiments and results
 
 No experiment data is included yet. Results belong here or in `docs/report.md` only after the experiment has been run. Keep prompt files fixed after the first run, record each run's configuration and commit, and leave unmeasured values blank rather than estimating them.
