@@ -133,7 +133,33 @@ The planned gateway endpoints are:
 | `GET` | `/health` | Report gateway health. |
 | `GET` | `/metrics` | Expose Prometheus metrics. |
 
-The gateway API key is read from the `API_KEY` environment variable. Worker addresses are read from `config/workers.yaml`. Exact install and start commands will be documented here as the application and pinned dependencies are implemented; no command is presented as working before it has been verified.
+The gateway API key is read from the `API_KEY` environment variable. Worker addresses will be read from `config/workers.yaml`.
+
+### Run the mock worker
+
+From the repository root, install the pinned dependencies and start one mock worker on port 8001:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn mock_worker.main:app --host 127.0.0.1 --port 8001
+```
+
+In another terminal, check health and request a streamed response:
+
+```powershell
+curl.exe http://127.0.0.1:8001/health
+curl.exe -N http://127.0.0.1:8001/v1/chat/completions `
+  -H "Content-Type: application/json" `
+  -d '{"model":"mock-model","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+```
+
+To switch worker failures on or off, send `{"enabled":true}` or `{"enabled":false}` to `POST /fail`. For example:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8001/fail `
+  -H "Content-Type: application/json" `
+  -d '{"enabled":true}'
+```
 
 ## Experiments and results
 
