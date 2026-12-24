@@ -1,10 +1,15 @@
 """HTTP endpoints and API-key authentication for the gateway."""
 
 import secrets
+import time
+from typing import Any
 
+import httpx
 from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import StreamingResponse
 
 from gateway.config import get_settings
+from gateway.proxy import open_worker_stream, read_completion, relay_sse
 from gateway.schemas import ChatCompletionRequest
 
 router = APIRouter()
@@ -21,16 +26,47 @@ def require_api_key(authorization: str | None) -> None:
         raise HTTPException(status_code=401, detail="Missing or invalid API key")
 
 
-@router.post("/v1/chat/completions")
+@router.post("/v1/chat/completions", response_model=None)
 async def create_chat_completion(
     body: ChatCompletionRequest,
     authorization: str | None = Header(default=None, alias="Authorization"),
-) -> None:
+) -> dict[str, Any] | StreamingResponse:
     require_api_key(authorization)
-    raise HTTPException(
-        status_code=501,
-        detail="Worker routing and streaming proxy are the next implementation step",
-    )
+    payload = body.model_dump(exclude_none=True)
+    try:
+        client, response = await open_worker_stream(payload)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Worker request failed") from exc
+
+    if body.stream:
+        async def stream():
+            try:
+                async for line in relay_sse(response):
+                    yield line
+            finally:
+                await response.aclose()
+                await client.aclose()
+
+        return StreamingResponse(stream(), media_type="text/event-stream")
+
+    try:
+        completion_id, content = await read_completion(response)
+        return {
+            "id": completion_id,
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": body.model,
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": content},
+                    "finish_reason": "stop",
+                }
+            ],
+        }
+    finally:
+        await response.aclose()
+        await client.aclose()
 
 
 @router.get("/v1/models")

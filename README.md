@@ -170,7 +170,16 @@ $env:API_KEY = "dev-key"
 .\.venv\Scripts\python.exe -m uvicorn gateway.main:app --host 127.0.0.1 --port 8000
 ```
 
-`GET /health` and `GET /v1/models` are available. The chat route validates the request and checks the bearer key; it returns `501` until the streaming proxy and worker pool are connected in the next Week 1 steps.
+`GET /health` and `GET /v1/models` are available. The chat route validates requests, checks the bearer key, and proxies to the mock worker at `http://127.0.0.1:8001` by default. Set `WORKER_URL` to use a different worker address.
+
+With both services running, send a streaming request through the gateway:
+
+```powershell
+curl.exe -N http://127.0.0.1:8000/v1/chat/completions `
+  -H "Authorization: Bearer dev-key" `
+  -H "Content-Type: application/json" `
+  -d '{"model":"inferscale-mock","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+```
 
 ## Experiments and results
 
