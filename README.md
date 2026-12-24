@@ -137,7 +137,7 @@ The gateway API key is read from the `API_KEY` environment variable. Worker addr
 
 ### Run the mock worker
 
-From the repository root, install the pinned dependencies and start one mock worker on port 8001:
+From the repository root, install the pinned dependencies and start a mock worker on port 8001. Start two more instances in separate terminals on ports 8002 and 8003 to bring up all configured workers.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -161,7 +161,7 @@ curl.exe -X POST http://127.0.0.1:8001/fail `
   -d '{"enabled":true}'
 ```
 
-### Run the gateway API skeleton
+### Run the gateway
 
 In a separate terminal, set a local development key and start the gateway on port 8000:
 
@@ -170,7 +170,7 @@ $env:API_KEY = "dev-key"
 .\.venv\Scripts\python.exe -m uvicorn gateway.main:app --host 127.0.0.1 --port 8000
 ```
 
-`GET /health` and `GET /v1/models` are available. The chat route validates requests, checks the bearer key, and proxies to the mock worker at `http://127.0.0.1:8001` by default. Set `WORKER_URL` to use a different worker address.
+`GET /health` and `GET /v1/models` are available. The chat route validates requests, checks the bearer key, and proxies to the first healthy worker listed in `config/workers.yaml`. The gateway loads worker addresses from that file (or from the path in `WORKERS_CONFIG`) and checks worker health every two seconds. Round-robin and least-connections policies are the next week's work.
 
 With both services running, send a streaming request through the gateway:
 

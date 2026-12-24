@@ -1,5 +1,7 @@
 """FastAPI application entry point for the InferScale gateway."""
 
+import asyncio
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -8,8 +10,28 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from gateway.api import router
+from gateway.config import get_settings
+from gateway.pool import WorkerPool
 
-app = FastAPI(title="InferScale Gateway")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    pool = WorkerPool.from_yaml(get_settings().workers_config)
+    app.state.worker_pool = pool
+    await pool.check_all()
+    health_task = asyncio.create_task(pool.health_loop())
+    try:
+        yield
+    finally:
+        health_task.cancel()
+        try:
+            await health_task
+        except asyncio.CancelledError:
+            pass
+        await pool.close()
+
+
+app = FastAPI(title="InferScale Gateway", lifespan=lifespan)
 app.include_router(router)
 
 

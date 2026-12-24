@@ -7,11 +7,11 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Settings:
     api_key: str
-    worker_url: str
+    workers_config: str
 
 
 def get_settings() -> Settings:
     return Settings(
         api_key=os.environ.get("API_KEY", ""),
-        worker_url=os.environ.get("WORKER_URL", "http://127.0.0.1:8001").rstrip("/"),
+        workers_config=os.environ.get("WORKERS_CONFIG", "config/workers.yaml"),
     )

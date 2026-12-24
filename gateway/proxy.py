@@ -6,17 +6,16 @@ from typing import Any
 
 import httpx
 
-from gateway.config import get_settings
-
 
 async def open_worker_stream(
     payload: dict[str, Any],
+    worker_url: str,
 ) -> tuple[httpx.AsyncClient, httpx.Response]:
     client = httpx.AsyncClient(timeout=None)
     request_payload = {**payload, "stream": True}
     request = client.build_request(
         "POST",
-        f"{get_settings().worker_url}/v1/chat/completions",
+        f"{worker_url.rstrip('/')}/v1/chat/completions",
         json=request_payload,
         headers={"Accept": "text/event-stream"},
     )

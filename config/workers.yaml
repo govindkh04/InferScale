@@ -1,0 +1,7 @@
+workers:
+  - name: worker-1
+    url: http://127.0.0.1:8001
+  - name: worker-2
+    url: http://127.0.0.1:8002
+  - name: worker-3
+    url: http://127.0.0.1:8003

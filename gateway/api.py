@@ -5,7 +5,7 @@ import time
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from gateway.config import get_settings
@@ -28,14 +28,20 @@ def require_api_key(authorization: str | None) -> None:
 
 @router.post("/v1/chat/completions", response_model=None)
 async def create_chat_completion(
+    request: Request,
     body: ChatCompletionRequest,
     authorization: str | None = Header(default=None, alias="Authorization"),
 ) -> dict[str, Any] | StreamingResponse:
     require_api_key(authorization)
     payload = body.model_dump(exclude_none=True)
+    pool = request.app.state.worker_pool
+    worker = pool.acquire()
+    if worker is None:
+        raise HTTPException(status_code=503, detail="No healthy workers are available")
     try:
-        client, response = await open_worker_stream(payload)
+        client, response = await open_worker_stream(payload, worker.url)
     except httpx.HTTPError as exc:
+        pool.release(worker)
         raise HTTPException(status_code=502, detail="Worker request failed") from exc
 
     if body.stream:
@@ -46,6 +52,7 @@ async def create_chat_completion(
             finally:
                 await response.aclose()
                 await client.aclose()
+                pool.release(worker)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
@@ -67,6 +74,7 @@ async def create_chat_completion(
     finally:
         await response.aclose()
         await client.aclose()
+        pool.release(worker)
 
 
 @router.get("/v1/models")
