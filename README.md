@@ -105,7 +105,7 @@ The allocation describes a four-week sequence. Keep the order even when working 
 
 ### Week 2 - Routing and reliability
 
-- Add round-robin and least-connections policies and test their selection behavior.
+- Route with round-robin by default or least-connections by setting `POLICY=least_connections`; test both pure selection policies.
 - Add bounded queueing and 503 backpressure responses.
 - Retry once on another worker only if failure happens before the first token.
 - Check distribution, overload, and worker-failure behavior.
@@ -170,7 +170,13 @@ $env:API_KEY = "dev-key"
 .\.venv\Scripts\python.exe -m uvicorn gateway.main:app --host 127.0.0.1 --port 8000
 ```
 
-`GET /health` and `GET /v1/models` are available. The chat route validates requests, checks the bearer key, and proxies to the first healthy worker listed in `config/workers.yaml`. The gateway loads worker addresses from that file (or from the path in `WORKERS_CONFIG`) and checks worker health every two seconds. Round-robin and least-connections policies are the next week's work.
+`GET /health` and `GET /v1/models` are available. The chat route validates requests, checks the bearer key, and selects among healthy workers listed in `config/workers.yaml`. The gateway checks worker health every two seconds. It uses round-robin by default; set `$env:POLICY = "least_connections"` before starting the gateway to choose the other implemented policy.
+
+Run the policy unit tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
 
 With both services running, send a streaming request through the gateway:
 

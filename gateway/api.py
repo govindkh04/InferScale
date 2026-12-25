@@ -9,6 +9,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from gateway.config import get_settings
+from gateway.policies import least_connections, round_robin
 from gateway.proxy import open_worker_stream, read_completion, relay_sse
 from gateway.schemas import ChatCompletionRequest
 
@@ -35,9 +36,15 @@ async def create_chat_completion(
     require_api_key(authorization)
     payload = body.model_dump(exclude_none=True)
     pool = request.app.state.worker_pool
-    worker = pool.acquire()
-    if worker is None:
+    workers = pool.healthy_workers()
+    if not workers:
         raise HTTPException(status_code=503, detail="No healthy workers are available")
+    state = request.app.state.policy_state
+    if request.app.state.policy == "round_robin":
+        worker = round_robin(workers, state)
+    else:
+        worker = least_connections(workers, state)
+    pool.reserve(worker)
     try:
         client, response = await open_worker_stream(payload, worker.url)
     except httpx.HTTPError as exc:

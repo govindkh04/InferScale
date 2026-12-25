@@ -60,12 +60,12 @@ class WorkerPool:
             await asyncio.sleep(2)
             await self.check_all()
 
-    def acquire(self) -> Worker | None:
-        for worker in self.workers:
-            if worker.healthy:
-                worker.inflight += 1
-                return worker
-        return None
+    def healthy_workers(self) -> list[Worker]:
+        return [worker for worker in self.workers if worker.healthy]
+
+    @staticmethod
+    def reserve(worker: Worker) -> None:
+        worker.inflight += 1
 
     @staticmethod
     def release(worker: Worker) -> None:

@@ -12,12 +12,18 @@ from fastapi.responses import JSONResponse
 from gateway.api import router
 from gateway.config import get_settings
 from gateway.pool import WorkerPool
+from gateway.policies import PolicyState
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    pool = WorkerPool.from_yaml(get_settings().workers_config)
+    settings = get_settings()
+    if settings.policy not in {"round_robin", "least_connections"}:
+        raise ValueError("POLICY must be 'round_robin' or 'least_connections'")
+    pool = WorkerPool.from_yaml(settings.workers_config)
     app.state.worker_pool = pool
+    app.state.policy = settings.policy
+    app.state.policy_state = PolicyState()
     await pool.check_all()
     health_task = asyncio.create_task(pool.health_loop())
     try:
